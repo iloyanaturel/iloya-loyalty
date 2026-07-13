@@ -1,0 +1,70 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model AuthToken {
+  id              String   @id
+  merchantId      String
+  authorizedAppId String?  @unique
+  salesChannelId  String?
+  type            String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  deleted         Boolean  @default(false)
+
+  accessToken     String
+  tokenType       String
+  expiresIn       Int
+  expireDate      DateTime
+  refreshToken    String
+  scope           String?
+
+  @@index([merchantId])
+}
+
+/// Merchant-level loyalty program settings
+model LoyaltySettings {
+  id                String   @id @default(cuid())
+  merchantId        String   @unique
+  /// How many points awarded per 1 currency unit of order total (e.g. 1 = 1 puan / 1 TL)
+  pointsPerCurrency Float    @default(1)
+  /// Minimum order amount required to earn points
+  minOrderAmount    Float    @default(0)
+  isEnabled         Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+/// Ledger of all parapuan movements. Balance = sum(points) per customer.
+/// points > 0 = earn/manual add; points < 0 = spend/refund clawback
+model PointTransaction {
+  id              String   @id @default(cuid())
+  merchantId      String
+  /// Unique key per merchant for idempotency (earn:orderId, refund:orderId, spend:uuid, manual:uuid)
+  idempotencyKey  String
+  customerId      String?
+  customerEmail   String?
+  customerName    String?
+  orderId         String?
+  orderNumber     String?
+  points          Int
+  orderAmount     Float?
+  /// EARN | MANUAL | SPEND | REFUND
+  type            String   @default("EARN")
+  note            String?
+  createdAt       DateTime @default(now())
+
+  @@unique([merchantId, idempotencyKey])
+  @@index([merchantId, createdAt])
+  @@index([merchantId, customerId])
+  @@index([merchantId, customerEmail])
+  @@index([merchantId, orderId])
+}
